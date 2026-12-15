@@ -1,4 +1,5 @@
 name: Update Chispazo Data & Gemini Snapshot
+# Pipeline centralizado: snapshot -> build -> Pages deploy
 
 on:
   push:
