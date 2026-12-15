@@ -1,15 +1,19 @@
-name: Update Chispazo Data & Rebuild
+name: Update Chispazo Data & Gemini Snapshot
 
 on:
   schedule:
-    # Sorteo 3:00 PM CDMX -> ~22:30 UTC
+    # Publicación del sorteo de las 3 PM CDMX + margen de publicación
     - cron: '30 22 * * *'
-    # Sorteo 9:00 PM CDMX -> ~04:30 UTC
+    # Publicación del sorteo de las 9 PM CDMX + margen de publicación
     - cron: '30 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: chispazo-data-gemini
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -21,13 +25,26 @@ jobs:
           persist-credentials: true
           fetch-depth: 0
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
       - name: Fetch Latest Chispazo CSV
         run: |
-          curl -o data.csv "https://raw.githubusercontent.com/pakinja/pakin/refs/heads/master/Chispazo.csv"
-          echo "CSV descargado exitosamente."
+          curl --fail --location --retry 3 --retry-delay 5 -o data.csv "https://raw.githubusercontent.com/pakinja/pakin/refs/heads/master/Chispazo.csv?cachebust=$(date +%s)"
+          test "$(wc -l < data.csv)" -gt 1000
+          echo "CSV descargado y validado."
 
-      - name: Commit and push changes
+      - name: Generate frozen Gemini walk-forward snapshot
+        run: node scripts/generate-gemini-snapshot.mjs
+
+      - name: Commit data and Gemini snapshot
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "chore: Actualización automática de datos Chispazo"
-          file_pattern: data.csv
+          commit_message: "chore: refresh Chispazo data and frozen Gemini"
+          file_pattern: data.csv public/data/gemini-dynamic.json
