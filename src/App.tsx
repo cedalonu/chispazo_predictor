@@ -1089,13 +1089,35 @@ export default function App() {
     const COMPARATIVA_DRAWS = useMemo(() => getComparativaDraws(allDraws), [allDraws]);
     const allDrawsLiveRef = useRef<Draw[]>([]);
     allDrawsLiveRef.current = allDraws;
-    // Cada vez que se cargan/actualizan los sorteos, se actualizan y guardan los Gemini del último
-    // sorteo realizado y del próximo. La comparativa solo los lee.
+    // Carga el snapshot Gemini publicado por GitHub Actions. La interfaz solo hidrata
+    // predicciones congeladas; no entrena RandomForest ni reconstruye históricos al abrir LAB.
     useEffect(() => {
         if (allDraws.length === 0) return;
-        // Con retraso para no competir con la carga inicial de la app.
-        const t = setTimeout(() => { geminiDynEnsure(() => allDrawsLiveRef.current); }, 3000);
-        return () => clearTimeout(t);
+        let cancelled = false;
+        const loadPublishedGemini = async () => {
+            try {
+                const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
+                const response = await fetch(`${base}data/gemini-dynamic.json?v=${Date.now()}`, { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const payload = await response.json();
+                if (cancelled || payload?.version !== 1 || !payload.groups || typeof payload.groups !== 'object') return;
+                Object.entries(payload.groups).forEach(([key, groups]: [string, any]) => {
+                    if (Array.isArray(groups) && groups.length === 8 && groups.every((g: any) => Array.isArray(g))) {
+                        GEMINI_DYN_GROUPS[Number(key)] = groups;
+                    }
+                });
+                geminiDynPending = 0;
+                geminiDynNotify();
+            } catch (err) {
+                console.warn('No se pudo cargar el snapshot Gemini publicado:', err);
+                // No generar predicciones silenciosamente en el navegador: la ausencia del
+                // archivo debe permanecer visible como incidencia de publicación.
+                geminiDynPending = 0;
+                geminiDynNotify();
+            }
+        };
+        loadPublishedGemini();
+        return () => { cancelled = true; };
     }, [allDraws]);
     const [sorteos, setSorteos] = useState<Draw[]>([]);
     const [pools, setPools] = useState<any[]>([]);
