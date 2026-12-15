@@ -1,6 +1,10 @@
 name: Update Chispazo Data & Gemini Snapshot
 
 on:
+  push:
+    paths:
+      - '.github/workflows/update_data.yml'
+      - 'scripts/generate-gemini-snapshot.mjs'
   schedule:
     # Publicación del sorteo de las 3 PM CDMX + margen de publicación
     - cron: '30 22 * * *'
