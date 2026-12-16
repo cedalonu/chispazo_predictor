@@ -6803,6 +6803,17 @@ ${breakdownRows30.slice(20).join('\n')}
     const [comparativaFilter, setComparativaFilter] = useState<'all' | ComparativaFamily>('all');
     const [comparativaPopout, setComparativaPopout] = useState<number | null>(null);
     const [comparativaCellPopout, setComparativaCellPopout] = useState<{ row: ComparativaRow; drawNum: number; hits: number } | null>(null);
+
+    // Permite cerrar cualquier popout de la Comparativa con la tecla Escape.
+    useEffect(() => {
+        const onEscape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            setComparativaCellPopout(null);
+            setComparativaPopout(null);
+        };
+        window.addEventListener('keydown', onEscape);
+        return () => window.removeEventListener('keydown', onEscape);
+    }, []);
     const [guruEnabled, setGuruEnabled] = useState(true);
     const [guruActiveRows, setGuruActiveRows] = useState<Record<string, boolean>>(() => {
         try {
